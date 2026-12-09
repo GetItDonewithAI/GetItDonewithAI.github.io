@@ -1468,6 +1468,101 @@ function isImpoundWall(col, row) {
   return col >= 10 && col <= 17 && row >= 12 && row <= 16;
 }
 
+/**
+ * A tall, old-style gas pump standing on a concrete island.
+ * cx = horizontal centre, top/bottom = the grass median's top and bottom edges.
+ * Everything stays inside cx +/- 14 so it never spills onto the road.
+ */
+function drawGasPump(c, cx, top, bottom) {
+  const y0 = top + 3;           // just inside the kerb
+  const yb = bottom - 3;
+
+  // Concrete island the pump stands on.
+  roundRectPath(c, cx - 14, yb - 7, 28, 7, 2);
+  c.fillStyle = '#adb5bd';
+  c.fill();
+  c.fillStyle = '#dee2e6';
+  c.fillRect(cx - 13, yb - 7, 26, 1.5);            // lit top edge
+  c.fillStyle = '#ffd43b';                          // yellow safety stripes
+  for (let i = 0; i < 4; i++) c.fillRect(cx - 12 + i * 7, yb - 3.5, 3.5, 2);
+
+  // Soft shadow behind the pump.
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  roundRectPath(c, cx - 9, y0 + 2, 20, yb - 7 - y0, 4);
+  c.fill();
+
+  // Pump cabinet.
+  const bx = cx - 10, bw = 20, bTop = y0 + 1, bBot = yb - 7;
+  roundRectPath(c, bx, bTop, bw, bBot - bTop, 4);
+  const body = c.createLinearGradient(bx, 0, bx + bw, 0);
+  body.addColorStop(0, '#c92a2a');
+  body.addColorStop(0.35, '#ff6b6b');
+  body.addColorStop(1, '#a51d1d');
+  c.fillStyle = body;
+  c.fill();
+  c.strokeStyle = '#5c0b0b';
+  c.lineWidth = 0.8;
+  c.stroke();
+
+  // Glowing globe sign on top with "GAS".
+  c.fillStyle = '#fff3bf';
+  c.beginPath();
+  c.arc(cx, bTop + 5, 6, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = '#e03131';
+  c.lineWidth = 1;
+  c.stroke();
+  c.fillStyle = '#c92a2a';
+  c.font = `bold 4.5px ${FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('GAS', cx, bTop + 5.3);
+
+  // Price / gallons display.
+  const dTop = bTop + 13;
+  roundRectPath(c, cx - 7, dTop, 14, 8, 1.5);
+  c.fillStyle = '#212529';
+  c.fill();
+  c.fillStyle = '#69db7c';
+  c.font = `bold 3.6px ${FONT}`;
+  c.fillText('$3.99', cx, dTop + 2.6);
+  c.fillStyle = '#ffd43b';
+  c.fillText('88.8', cx, dTop + 5.9);
+
+  // Three grade buttons.
+  ['#ffd43b', '#f8f9fa', '#74c0fc'].forEach((col, i) => {
+    c.fillStyle = col;
+    c.fillRect(cx - 6.5 + i * 5, dTop + 10, 3, 2.5);
+  });
+
+  // White stripe with a fuel-drop logo.
+  c.fillStyle = '#f8f9fa';
+  c.fillRect(bx + 1, dTop + 15, bw - 2, 5);
+  c.fillStyle = '#e03131';
+  c.beginPath();
+  c.moveTo(cx, dTop + 15.6);
+  c.quadraticCurveTo(cx + 2.2, dTop + 18, cx, dTop + 19.4);
+  c.quadraticCurveTo(cx - 2.2, dTop + 18, cx, dTop + 15.6);
+  c.fill();
+
+  // Nozzle hanging in its holster on the right side.
+  c.fillStyle = '#495057';
+  c.fillRect(bx + bw - 1, dTop + 2, 3, 6);          // holster
+  c.fillStyle = '#212529';
+  c.fillRect(bx + bw, dTop + 1, 3.5, 2.5);          // nozzle handle
+  c.fillRect(bx + bw + 2.5, dTop + 2, 1.2, 4);      // spout pointing down
+
+  // Hose loops from the cabinet base up to the nozzle.
+  c.strokeStyle = '#111';
+  c.lineWidth = 1.3;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(bx + bw - 2, bBot - 1);
+  c.bezierCurveTo(cx + 15, bBot - 1, cx + 15, dTop + 8, bx + bw + 1.5, dTop + 3);
+  c.stroke();
+  c.lineCap = 'butt';
+}
+
 function drawMazeArt(c) {
   const rand = seededRandom(42);
   const tile = (col, row) => tileAt(col, row);
@@ -1534,22 +1629,9 @@ function drawMazeArt(c) {
   c.textBaseline = 'middle';
   c.fillText('IMPOUND', 14 * T, 16 * T + T / 2 + 0.5);
 
-  // The gas pump island on the median above the start point.
-  const pumpX = 14 * T, pumpY = 20 * T + T / 2;
-  c.fillStyle = '#868e96';
-  c.fillRect(pumpX - 13, pumpY - 5, 26, 10);   // island
-  c.fillStyle = '#ffd43b';
-  c.fillRect(pumpX - 15, pumpY - 8, 30, 3);    // mini canopy
-  c.fillStyle = '#e03131';
-  c.fillRect(pumpX - 4, pumpY - 4, 8, 8);      // pump body
-  c.fillStyle = '#f8f9fa';
-  c.fillRect(pumpX - 2.5, pumpY - 3, 5, 2.5);  // pump display
-  c.strokeStyle = '#212529';
-  c.lineWidth = 0.8;
-  c.beginPath();
-  c.moveTo(pumpX + 4, pumpY);
-  c.quadraticCurveTo(pumpX + 9, pumpY + 1, pumpX + 7, pumpY + 5); // hose
-  c.stroke();
+  // The big gas pump on the median above the start point. That median is
+  // columns 13-14, rows 18-20 (32 x 48 units), so the pump fills that block.
+  drawGasPump(c, 14 * T, 18 * T, 21 * T);
 
   // "START HERE" on the median below the start point.
   const labelY = 22 * T + T;
