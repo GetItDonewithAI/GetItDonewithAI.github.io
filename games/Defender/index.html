@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <title>Planet Guard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- On-screen controls: only shown on touch devices (see style.css / game.js) -->
+  <div id="touch" class="hidden">
+    <div id="pad"><div id="knob"></div></div>
+    <div id="btn-bomb" class="tbtn">BOMB</div>
+    <div id="btn-fire" class="tbtn">FIRE</div>
+    <div id="btn-pause" class="tbtn">II</div>
+  </div>
+
+  <div id="rotate">
+    <div>&#x21bb;</div>
+    <p>Rotate your device to landscape</p>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

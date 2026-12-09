@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Lock zoom and fit the viewport so the game behaves like an app on iPad. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Gas Man</title>
+  <meta name="claude:search" content="Gas Man is a browser maze arcade game drawn on a canvas. You drive a white SUV around a highway maze collecting red gas cans, coffee cups and fuel tankers while four black-and-white police cars chase you. Keep the fuel gauge above empty, use side tunnels, and post a top-ten score with three initials. Works with keyboard, touch swipes or a game controller.">
+
+  <style>
+    /* The canvas fills the whole window; game.js letterboxes the play area
+       inside it so the aspect ratio is always preserved. */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #07080a;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      touch-action: none; /* we handle swipes ourselves */
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Gas Man game"></canvas>
+  <script src="game.js"></script>
+</body>
+</html>

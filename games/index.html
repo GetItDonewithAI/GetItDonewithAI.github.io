@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101218">
+  <title>Game Room</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #252a38 0%, #101218 70%);
+      color: #f2f2f2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px 48px;
+    }
+    h1 {
+      margin: 0 0 28px;
+      font-size: clamp(2rem, 6vw, 3.2rem);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-shadow: 0 3px 0 #000, 0 0 18px rgba(255, 200, 80, 0.35);
+    }
+    .games {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+      width: 100%;
+      max-width: 960px;
+    }
+    a.game {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 28px 20px 24px;
+      border-radius: 22px;
+      text-decoration: none;
+      color: #fff;
+      background: var(--bg);
+      border: 3px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    a.game:hover, a.game:focus-visible {
+      transform: translateY(-4px) scale(1.02);
+      border-color: rgba(255, 255, 255, 0.5);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+      outline: none;
+    }
+    a.game:active { transform: scale(0.97); }
+    a.game svg {
+      width: 160px;
+      height: 160px;
+      filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+    }
+    .name {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+    }
+    .tag { font-size: 0.95rem; opacity: 0.8; text-align: center; }
+
+    .cowboy   { --bg: linear-gradient(160deg, #c8742f, #6b3410); }
+    .defender { --bg: linear-gradient(160deg, #23306b, #07091c); }
+    .gasman   { --bg: linear-gradient(160deg, #3a3f48, #121418); }
+  </style>
+</head>
+<body>
+  <h1>Game Room</h1>
+
+  <main class="games">
+    <!-- Cowboy Shooter -->
+    <a class="game cowboy" href="Cowboy/index.html">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- sun -->
+        <circle cx="80" cy="74" r="56" fill="#ffcf6b" opacity="0.35"/>
+        <!-- hat brim -->
+        <path d="M10 98 C30 120 130 120 150 98 C140 92 128 96 116 100 L44 100 C32 96 20 92 10 98 Z"
+              fill="#7a4419" stroke="#3b1e08" stroke-width="4" stroke-linejoin="round"/>
+        <!-- hat crown -->
+        <path d="M44 100 C42 72 46 46 60 38 C68 34 74 44 80 44 C86 44 92 34 100 38 C114 46 118 72 116 100 Z"
+              fill="#a35d25" stroke="#3b1e08" stroke-width="4" stroke-linejoin="round"/>
+        <!-- crease -->
+        <path d="M66 46 C72 54 88 54 94 46" fill="none" stroke="#3b1e08" stroke-width="3" stroke-linecap="round"/>
+        <!-- hat band -->
+        <path d="M45 88 C68 94 92 94 115 88 L116 100 C92 106 68 106 44 100 Z" fill="#2a1406"/>
+        <!-- sheriff star on band -->
+        <polygon points="80,84 83,92 91,92 85,97 87,105 80,100 73,105 75,97 69,92 77,92"
+                 fill="#ffd54a" stroke="#8a6a00" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+      <span class="name">Cowboy Shooter</span>
+      <span class="tag">Hold off the stampeding herd</span>
+    </a>
+
+    <!-- Planet Guard (Defender folder) -->
+    <a class="game defender" href="Defender/index.html">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- stars -->
+        <g fill="#fff">
+          <circle cx="20" cy="24" r="2"/><circle cx="130" cy="18" r="2.5"/>
+          <circle cx="146" cy="60" r="1.6"/><circle cx="34" cy="70" r="1.6"/>
+          <circle cx="96" cy="30" r="1.4"/><circle cx="60" cy="14" r="1.4"/>
+        </g>
+        <!-- planet surface with mountains -->
+        <path d="M0 160 L0 128 L22 112 L38 124 L58 104 L76 122 L96 108 L116 126 L136 110 L160 124 L160 160 Z"
+              fill="#2f8a3a" stroke="#7cff7c" stroke-width="3" stroke-linejoin="round"/>
+        <!-- laser beam -->
+        <rect x="104" y="66" width="54" height="5" rx="2.5" fill="#ff3b6b"/>
+        <rect x="104" y="67.5" width="54" height="2" rx="1" fill="#fff"/>
+        <!-- engine flame -->
+        <path d="M16 62 L36 56 L36 80 L16 74 L24 68 Z" fill="#ffb12b"/>
+        <path d="M24 64 L36 60 L36 76 L24 72 L30 68 Z" fill="#fff36b"/>
+        <!-- ship body -->
+        <path d="M34 54 L60 54 L104 66 L104 72 L60 84 L34 84 L40 69 Z"
+              fill="#e8ecf5" stroke="#5a6a92" stroke-width="3" stroke-linejoin="round"/>
+        <!-- wing -->
+        <path d="M44 84 L64 84 L52 100 L38 100 Z" fill="#c9302c" stroke="#5a1210" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M44 54 L64 54 L52 40 L38 40 Z" fill="#c9302c" stroke="#5a1210" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- cockpit -->
+        <path d="M62 60 L86 64 L86 66 L62 66 Z" fill="#3ad8ff" stroke="#145a78" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <span class="name">Planet Guard</span>
+      <span class="tag">Protect the colonists from invaders</span>
+    </a>
+
+    <!-- Gas Man -->
+    <a class="game gasman" href="GasMan/index.html">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- road -->
+        <rect x="0" y="134" width="160" height="26" fill="#2b2e35"/>
+        <g fill="#ffd54a"><rect x="10" y="145" width="26" height="4"/><rect x="66" y="145" width="26" height="4"/><rect x="122" y="145" width="26" height="4"/></g>
+        <!-- gas can handle -->
+        <path d="M54 26 L96 26 C104 26 108 30 108 38 L108 44 L94 44 L94 40 L58 40 L58 44 L44 44 L44 36 C44 30 48 26 54 26 Z"
+              fill="#b31a1a" stroke="#4a0606" stroke-width="4" stroke-linejoin="round"/>
+        <!-- spout -->
+        <path d="M110 46 L128 22 L138 30 L120 54 Z" fill="#c9c9c9" stroke="#444" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="124" y="16" width="16" height="10" rx="2" transform="rotate(38 132 21)" fill="#ffd54a" stroke="#444" stroke-width="3"/>
+        <!-- can body -->
+        <path d="M34 48 L114 48 C120 48 124 52 124 58 L124 122 C124 128 120 132 114 132 L40 132 C34 132 30 128 30 122 L30 52 C30 50 32 48 34 48 Z"
+              fill="#e02828" stroke="#4a0606" stroke-width="4" stroke-linejoin="round"/>
+        <!-- embossed X -->
+        <path d="M44 62 L110 118 M110 62 L44 118" stroke="#a81616" stroke-width="7" stroke-linecap="round"/>
+        <rect x="42" y="60" width="70" height="60" rx="6" fill="none" stroke="#a81616" stroke-width="4"/>
+        <!-- shine -->
+        <path d="M38 58 L38 116" stroke="#ff8a8a" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+        <!-- fuel drop -->
+        <path d="M77 74 C77 74 64 90 64 98 C64 106 70 111 77 111 C84 111 90 106 90 98 C90 90 77 74 77 74 Z"
+              fill="#ffd54a" stroke="#4a0606" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <span class="name">Gas Man</span>
+      <span class="tag">Grab the gas, dodge the cops</span>
+    </a>
+  </main>
+</body>
+</html>
