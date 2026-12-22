@@ -70,6 +70,7 @@
     .defender { --bg: linear-gradient(160deg, #23306b, #07091c); }
     .gasman   { --bg: linear-gradient(160deg, #3a3f48, #121418); }
     .chess    { --bg: linear-gradient(160deg, #2f9fd0, #0d3f66); }
+    .chess3d  { --bg: linear-gradient(160deg, #6b4428, #24150b); }
   </style>
 </head>
 <body>
@@ -187,6 +188,37 @@
       </svg>
       <span class="name">Chess</span>
       <span class="tag">Classic board or a day on the lake</span>
+    </a>
+
+    <!-- Chess 3D -->
+    <a class="game chess3d" href="chess-3d/index.html">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- board in perspective -->
+        <path d="M44 70 L116 70 L150 132 L10 132 Z" fill="#8a5a2e" stroke="#2a1608" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M10 132 L150 132 L150 142 L10 142 Z" fill="#5a3618" stroke="#2a1608" stroke-width="4" stroke-linejoin="round"/>
+        <g fill="#efdcb6">
+          <path d="M50 76 L68 76 L64 90 L44 90 Z"/><path d="M86 76 L104 76 L106 90 L84 90 Z"/>
+          <path d="M64 90 L84 90 L82 106 L59 106 Z"/><path d="M106 90 L126 90 L131 106 L106 106 Z"/>
+          <path d="M37 106 L59 106 L54 124 L28 124 Z"/><path d="M82 106 L106 106 L108 124 L80 124 Z"/>
+        </g>
+        <!-- king -->
+        <g fill="#f3e7cc" stroke="#2a1608" stroke-width="3.5" stroke-linejoin="round">
+          <path d="M56 112 L92 112 L94 120 L54 120 Z"/>
+          <path d="M60 112 C64 98 66 84 68 64 L80 64 C82 84 84 98 88 112 Z"/>
+          <path d="M62 64 L86 64 L84 56 L64 56 Z"/>
+          <path d="M66 56 C58 46 62 34 74 32 C86 34 90 46 82 56 Z"/>
+          <path d="M71 10 L77 10 L77 16 L83 16 L83 22 L77 22 L77 32 L71 32 L71 22 L65 22 L65 16 L71 16 Z"/>
+        </g>
+        <!-- small speedboat -->
+        <g transform="translate(96 84) rotate(-12)">
+          <path d="M-6 18 Q6 10 14 15 L14 24 Q4 27 -6 24 Z" fill="#ffffff" opacity="0.95"/>
+          <path d="M10 12 H40 Q50 12 58 6 Q55 18 46 22 Q42 24 36 24 H12 Q10 24 10 20 Z" fill="#1f3170" stroke="#0d1430" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M12 17 H42 Q50 16 55 12" fill="none" stroke="#ff8a1f" stroke-width="3" stroke-linecap="round"/>
+          <path d="M28 12 L34 3 L38 12 Z" fill="#8fd6ff" stroke="#0d1430" stroke-width="2" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <span class="name">Chess 3D</span>
+      <span class="tag">The same game, in three dimensions</span>
     </a>
   </main>
 </body>

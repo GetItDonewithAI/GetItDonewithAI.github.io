@@ -927,4 +927,15 @@ function ChessEngineFactory() {
   };
 }
 
+// Start the computer player in a Web Worker built from this file's own source.
+// A Blob worker needs no extra file or path, so it works the same on Synology
+// Web Station, GitHub Pages and (for the 2D game) when opened straight from disk.
+// Messages in: { id, startFen, moves: [uci...], level }  out: { id, move: uci, ... }
+ChessEngineFactory.createWorker = function () {
+  var src = ChessEngineFactory.toString() +
+    '\nvar E = ChessEngineFactory();\nself.onmessage = function (e) { self.postMessage(E.handleWorkerMessage(e.data)); };';
+  var url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  return new Worker(url);
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = ChessEngineFactory;

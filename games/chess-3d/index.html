@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#231912">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Chess 3D</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #231912; color: var(--text);
+      -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font: inherit; color: inherit; touch-action: manipulation; }
+    .hidden { display: none !important; }
+
+    body.theme-classic {
+      --text: #f4ead8; --muted: #c9b79c;
+      --panel: rgba(30, 22, 16, 0.78); --panel-border: rgba(240, 220, 184, 0.2);
+      --btn: rgba(90, 67, 48, 0.92); --btn-hover: #6e5239; --btn-text: #f7ecd8;
+      --accent: #e8b04a; --accent-text: #2a1c0c;
+      --card: #f6ead4; --card-text: #2b1d10;
+    }
+    body.theme-lake {
+      --text: #0d2a3f; --muted: #2f5a75;
+      --panel: rgba(255, 248, 231, 0.86); --panel-border: rgba(130, 90, 40, 0.35);
+      --btn: rgba(185, 132, 80, 0.94); --btn-hover: #c99462; --btn-text: #fffaf0;
+      --accent: #ff8a1f; --accent-text: #1d1206;
+      --card: #fff6e2; --card-text: #0d2a3f;
+      background: #8fd0ee;
+    }
+
+    #stage { position: fixed; inset: 0; }
+    #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+
+    .back {
+      position: fixed; top: calc(8px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); z-index: 45;
+      padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--panel-border);
+      color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600;
+    }
+    .back:hover, .back:focus-visible { background: var(--btn); color: var(--btn-text); outline: none; }
+
+    /* top HUD: turn indicator + captured pieces */
+    #hud {
+      position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none;
+      max-width: calc(100vw - 230px);
+    }
+    .pill {
+      display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--panel-border); font-weight: 700; font-size: 0.98rem;
+      text-align: center;
+    }
+    #status.thinking::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--accent); animation: pulse 0.9s infinite; }
+    @keyframes pulse { 50% { opacity: 0.2; transform: scale(0.6); } }
+    .chip { width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid rgba(0,0,0,0.5); }
+    .chip.w { background: #f7f3e8; } .chip.b { background: #22252b; }
+    body.theme-lake .chip.w { background: #fff; border-color: #f2c21a; } body.theme-lake .chip.b { background: #1f3170; border-color: #ff8a1f; }
+    .caps { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .cap {
+      display: flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--panel-border); font-size: 0.8rem;
+    }
+    .cap.active { box-shadow: 0 0 0 2px var(--accent) inset; }
+    .cap b { margin-right: 5px; }
+    .cap img { width: 24px; height: 24px; margin-right: -6px; }
+    .cap .adv { margin-left: 10px; font-weight: 700; color: var(--muted); }
+    #fps {
+      position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); z-index: 46;
+      padding: 4px 9px; border-radius: 8px; background: rgba(0,0,0,0.7); color: #7cff7c; font: 700 13px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    /* bottom toolbar */
+    #toolbar {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 12;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100vw - 16px);
+    }
+    .btn {
+      min-width: 64px; padding: 10px 12px; border-radius: 10px; border: 0; cursor: pointer;
+      background: var(--btn); color: var(--btn-text); font-weight: 700; font-size: 0.92rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .btn:hover:not(:disabled), .btn:focus-visible { background: var(--btn-hover); outline: none; }
+    .btn:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.primary { background: var(--accent); color: var(--accent-text); }
+    #camName {
+      position: fixed; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 11;
+      padding: 5px 12px; border-radius: 999px; background: var(--panel); font-weight: 700; font-size: 0.85rem;
+      opacity: 0; pointer-events: none;
+    }
+    #camName.flash { animation: fadeout 1.6s; }
+    @keyframes fadeout { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* collapsible move list: side panel in landscape, bottom panel in portrait */
+    #panel { position: fixed; z-index: 11; display: flex; }
+    #panelToggle {
+      border: 1px solid var(--panel-border); background: var(--panel); color: var(--text); font-weight: 700; cursor: pointer;
+      font-size: 0.85rem; padding: 8px 10px;
+    }
+    .moves {
+      margin: 0; padding: 6px 10px; list-style: none; overflow-y: auto; background: var(--panel); border: 1px solid var(--panel-border);
+      font-variant-numeric: tabular-nums; font-size: 0.95rem; -webkit-user-select: text; user-select: text;
+    }
+    .moves li { display: grid; grid-template-columns: 2.4em 1fr 1fr; padding: 2px 0; }
+    .moves .num { color: var(--muted); }
+    .moves .cur { background: var(--accent); color: var(--accent-text); border-radius: 4px; padding: 0 4px; justify-self: start; }
+    .moves .empty { display: block; color: var(--muted); font-style: italic; text-align: center; }
+    @media (orientation: landscape) {
+      #panel { top: 60px; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); flex-direction: row; align-items: flex-start;
+        transform: translateX(210px); transition: transform 0.25s; }
+      #panel.open { transform: none; }
+      #panelToggle { border-radius: 10px 0 0 10px; writing-mode: vertical-rl; padding: 12px 6px; border-right: 0; }
+      .moves { width: 210px; height: 100%; border-radius: 0 0 0 10px; }
+    }
+    @media (orientation: portrait) {
+      #panel { left: 8px; right: 8px; bottom: calc(118px + env(safe-area-inset-bottom)); flex-direction: column-reverse; align-items: center; }
+      #panelToggle { border-radius: 10px 10px 0 0; border-bottom: 0; }
+      .moves { width: min(100%, 420px); max-height: 0; padding: 0 10px; border-width: 0; border-radius: 10px; transition: max-height 0.25s; }
+      #panel.open .moves { max-height: 24vh; padding: 6px 10px; border-width: 1px; }
+      #panel.open #panelToggle { border-radius: 10px 10px 0 0; }
+    }
+
+    /* overlays */
+    .overlay {
+      position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(10, 8, 6, 0.5);
+    }
+    body.theme-lake .overlay { background: rgba(5, 40, 70, 0.4); }
+    #setup { align-items: flex-start; overflow-y: auto; padding-top: 52px; }
+    .card {
+      background: var(--card); color: var(--card-text); border-radius: 18px; padding: 18px 20px; width: min(100%, 470px);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45); -webkit-user-select: none; user-select: none;
+    }
+    .card h1, .card h2 { margin: 0 0 4px; text-align: center; }
+    .card h1 { font-size: 2rem; letter-spacing: 0.03em; }
+    .card .sub { text-align: center; margin: 0 0 10px; opacity: 0.75; }
+    .preview { display: flex; justify-content: center; margin: 2px 0; }
+    .preview img { width: 54px; height: 54px; }
+    .row { margin: 10px 0; }
+    .row > .label { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 5px; }
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+    .seg button { padding: 10px 4px; border-radius: 10px; cursor: pointer; font-weight: 700; background: rgba(0,0,0,0.07); border: 2px solid rgba(0,0,0,0.12); }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: rgba(0,0,0,0.25); }
+    .record { font-size: 0.85rem; text-align: center; margin-top: 6px; opacity: 0.8; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; margin: 6px 0; }
+    .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+    .check-row small { font-weight: 400; opacity: 0.7; }
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .actions .btn { flex: 1; padding: 13px 8px; font-size: 1.05rem; }
+    .promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .promo-choices button {
+      border: 2px solid rgba(0,0,0,0.15); border-radius: 12px; cursor: pointer; padding: 6px 2px; background: rgba(0,0,0,0.06);
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.8rem; font-weight: 700;
+    }
+    body.theme-lake .promo-choices button { background: linear-gradient(160deg, #5fd9cf, #2a86bf); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+    .promo-choices button:hover, .promo-choices button:focus-visible { border-color: var(--accent); outline: none; }
+    .promo-choices img { width: 72px; height: 72px; max-width: 100%; }
+    .banner h2 { font-size: 1.6rem; }
+    .banner p { text-align: center; margin: 6px 0 0; font-size: 1.05rem; }
+    #nogl { z-index: 60; background: #231912; }
+    #nogl a { color: #b0461a; font-weight: 700; }
+    @media (max-width: 560px) {
+      .btn { min-width: 0; padding: 9px 10px; font-size: 0.85rem; }
+      #hud { max-width: calc(100vw - 16px); top: calc(46px + env(safe-area-inset-top)); }
+      .pill { font-size: 0.88rem; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three.module.js",
+        "three/addons/": "./lib/addons/"
+      }
+    }
+  </script>
+</head>
+<body class="theme-classic">
+  <div id="stage"></div>
+  <a class="back" href="../index.html">&larr; Arcade</a>
+
+  <div id="hud">
+    <div class="pill"><span class="chip w" id="turnChip"></span><span id="status" aria-live="polite">Loading…</span></div>
+    <div class="caps"><span class="cap" id="capW"></span><span class="cap" id="capB"></span></div>
+  </div>
+  <div id="fps" class="hidden" title="Frames per second (? or three-finger tap)">-- fps</div>
+  <div id="camName"></div>
+
+  <div id="panel">
+    <button id="panelToggle" aria-expanded="false" aria-controls="moves">Moves</button>
+    <ol class="moves" id="moves"></ol>
+  </div>
+
+  <div id="toolbar">
+    <button class="btn" id="bUndo" title="Undo (U)">Undo</button>
+    <button class="btn" id="bNew" title="New game (N)">New</button>
+    <button class="btn" id="bHint" title="Hint (H)">Hint</button>
+    <button class="btn" id="bCam" title="Camera (C)">Camera</button>
+    <button class="btn" id="bTheme" title="Switch theme (T)">Theme</button>
+    <button class="btn" id="bMute" title="Mute (M)">Sound</button>
+    <button class="btn" id="bDraw" title="Offer a draw">Draw</button>
+    <button class="btn" id="bResign" title="Resign">Resign</button>
+  </div>
+
+  <!-- setup / title screen -->
+  <div class="overlay" id="setup">
+    <div class="card">
+      <h1 id="setupTitle">Chess 3D</h1>
+      <div class="preview" id="preview"></div>
+      <p class="sub" id="setupSub">Pick your game</p>
+      <div class="row">
+        <div class="label">Theme</div>
+        <div class="seg" data-group="theme"><button data-val="classic">Classic</button><button data-val="lake">Lake Day</button></div>
+      </div>
+      <div class="row">
+        <div class="label">Players</div>
+        <div class="seg" data-group="mode"><button data-val="cpu">1 Player</button><button data-val="2p">2 Players</button></div>
+      </div>
+      <div class="row" id="rowLevel">
+        <div class="label">Computer level</div>
+        <div class="seg" data-group="level">
+          <button data-val="beginner">Beginner</button><button data-val="easy">Easy</button>
+          <button data-val="medium">Medium</button><button data-val="hard">Hard</button>
+        </div>
+        <div class="record" id="record"></div>
+      </div>
+      <div class="row" id="rowSide">
+        <div class="label">You play</div>
+        <div class="seg" data-group="side">
+          <button data-val="w" id="sideW">White</button><button data-val="b" id="sideB">Black</button><button data-val="r">Random</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label">Options</div>
+        <label class="check-row" id="rowSwing"><input type="checkbox" id="optSwing"> Swing the camera to the player to move</label>
+        <label class="check-row"><input type="checkbox" id="optReduce"> Reduce effects <small>(no shadows, still water, no bobbing)</small></label>
+      </div>
+      <div class="actions">
+        <button class="btn hidden" id="bResume">Back to game</button>
+        <button class="btn primary" id="bStart">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="promo">
+    <div class="card">
+      <h2 id="promoTitle">Promote pawn</h2>
+      <div class="promo-choices" id="promoChoices"></div>
+      <div class="actions"><button class="btn" id="promoCancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="banner">
+    <div class="card banner">
+      <h2 id="bannerTitle"></h2>
+      <p id="bannerSub"></p>
+      <div class="actions"><button class="btn" id="bView">View board</button><button class="btn primary" id="bAgain">Play again</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="confirm">
+    <div class="card">
+      <h2 id="confirmTitle"></h2>
+      <p class="sub" id="confirmText"></p>
+      <div class="actions"><button class="btn" id="confirmNo">No</button><button class="btn primary" id="confirmYes">Yes</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="nogl">
+    <div class="card">
+      <h2>3D isn't available here</h2>
+      <p class="sub">This browser couldn't start WebGL. You can still play the <a href="../chess/index.html">2D chess game</a>.</p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="needhttp">
+    <div class="card">
+      <h2>Open this through a web server</h2>
+      <p class="sub">Chess 3D uses JavaScript modules, which browsers block when a page is opened straight from a folder.
+        It works on Synology Web Station and GitHub Pages. For testing on this computer, see README.md in the chess-3d folder.</p>
+    </div>
+  </div>
+
+  <!-- shared rules engine and computer player (same file as the 2D game) -->
+  <script src="../chess/engine.js"></script>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('needhttp').classList.remove('hidden');
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
