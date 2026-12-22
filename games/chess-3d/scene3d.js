@@ -157,6 +157,7 @@ export class Board3D {
       rz += 0.04 * Math.sin(t * 1.1 + o.phase * 0.6);
     }
     if (o.rocking) rz += 0.16 * Math.sin(t * 4.2);
+    rz += o.heel;
     o.group.position.set(o.pos.x, y, o.pos.z);
     o.group.rotation.set(rx, o.yaw, rz, 'YXZ');
     o.group.scale.setScalar(o.scale);
@@ -331,7 +332,7 @@ export class Board3D {
       group, color, type, square, theme: this.theme,
       pos: new THREE.Vector3(x, 0, z), homeYaw: home,
       yaw: home, phase: Math.random() * Math.PI * 2,
-      lift: 0, tipX: 0, scale: 1, rocking: false
+      lift: 0, tipX: 0, heel: 0, scale: 1, rocking: false
     };
     group.userData.piece = o;
     this.piecesRoot.add(group);
@@ -356,7 +357,7 @@ export class Board3D {
     if (same) {
       for (const o of this.pieces.values()) {
         const [x, z] = sqToXZ(o.square);
-        o.pos.set(x, 0, z); o.yaw = o.homeYaw; o.lift = 0; o.tipX = 0; o.scale = 1;
+        o.pos.set(x, 0, z); o.yaw = o.homeYaw; o.lift = 0; o.tipX = 0; o.heel = 0; o.scale = 1;
       }
     } else {
       for (const o of this.pieces.values()) this._removePiece(o);
@@ -404,6 +405,10 @@ export class Board3D {
     const fx = o.pos.x, fz = o.pos.z, [tx, tz] = sqToXZ(to), dx = tx - fx, dz = tz - fz;
     const turns = this.theme === 'lake' && o.type !== 'r';
     const home = o.homeYaw, dYaw = wrapAngle(Math.atan2(-dx, -dz) - home);
+    const lake = this.theme === 'lake', fx2 = lake && !this.reduced;
+    // the sailboat leans harder while it sails; the jet ski throws spray on take-off and landing
+    const heels = lake && o.type === 'b', sprays = fx2 && o.type === 'n' && jump;
+    if (sprays) this._splash(fx, fz, 0.5);
     return this._anim(dur, k => {
       const e = ease(k);
       o.pos.x = fx + dx * e; o.pos.z = fz + dz * e;
@@ -412,7 +417,12 @@ export class Board3D {
         const a = k < 0.25 ? ease(k / 0.25) : k > 0.72 ? 1 - ease((k - 0.72) / 0.28) : 1;
         o.yaw = home + dYaw * a;
       }
-    }, () => { o.pos.set(tx, 0, tz); o.yaw = home; if (onLand) onLand(); });
+      if (heels) o.heel = -0.16 * Math.sin(Math.PI * k);
+    }, () => {
+      o.pos.set(tx, 0, tz); o.yaw = home; o.heel = 0;
+      if (sprays) this._splash(tx, tz, 0.6);
+      if (onLand) onLand();
+    });
   }
 
   _capture(v, attacker) {
@@ -441,11 +451,12 @@ export class Board3D {
     }, done);
   }
 
-  _splash(x, z) {
-    const N = 40, pos = new Float32Array(N * 3), vel = [];
+  _splash(x, z, size = 1) {
+    const N = Math.round(40 * size), pos = new Float32Array(N * 3), vel = [];
+    const up = 0.55 + 0.45 * size;
     for (let i = 0; i < N; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.1;
-      vel.push([Math.cos(a) * sp, 1.6 + Math.random() * 1.6, Math.sin(a) * sp]);
+      const a = Math.random() * Math.PI * 2, sp = (0.5 + Math.random() * 1.1) * size;
+      vel.push([Math.cos(a) * sp, (1.6 + Math.random() * 1.6) * up, Math.sin(a) * sp]);
       pos[i * 3] = x; pos[i * 3 + 1] = 0.05; pos[i * 3 + 2] = z;
     }
     const g = new THREE.BufferGeometry();
@@ -471,7 +482,7 @@ export class Board3D {
       pts.material.opacity = 1 - k * k;
     }, () => cleanup(pts));
     rings.forEach((m, i) => this._anim(1200, k => {
-      m.scale.setScalar(1 + 2.4 * easeOut(k));
+      m.scale.setScalar(size * (1 + 2.4 * easeOut(k)));
       m.material.opacity = 0.85 * (1 - k);
     }, () => cleanup(m), i * 220));
   }
