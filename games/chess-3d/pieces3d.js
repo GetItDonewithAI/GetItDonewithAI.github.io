@@ -223,12 +223,13 @@ function addTwoSided(b, g) {
 // A boat hull lofted from cross-sections: V-shaped bottom, flared topsides, a sheer line
 // that rises to the bow, and a cambered deck. u runs from the transom (0, +z) to the bow
 // (1, -z). Colour bands: antifouling bottom, boot stripe at the waterline, topsides, sheer stripe.
-function hullForm({ L, W, keel, deck, bowRise = 0.03, transom = 0.75, camber = 0.1, mid = 0.42 }) {
+// bowPow < 1 gives a blunter bow (houseboat). col.well sinks a cockpit into the deck.
+function hullForm({ L, W, keel, deck, bowRise = 0.03, transom = 0.75, camber = 0.1, mid = 0.42, bowPow = 0.85 }) {
   const F = {
     z: u => L / 2 - u * L,
     u: z => (L / 2 - z) / L,
     hb: u => W / 2 * (u < mid ? transom + (1 - transom) * Math.sin(u / mid * Math.PI / 2)
-      : Math.pow(Math.max(0, Math.cos((u - mid) / (1 - mid) * Math.PI / 2)), 0.85)),
+      : Math.pow(Math.max(0, Math.cos((u - mid) / (1 - mid) * Math.PI / 2)), bowPow)),
     sheer: u => deck + bowRise * Math.pow(u, 2.5),
     keelY: u => -keel * (1 - 0.85 * smooth01((u - 0.7) / 0.3)),
     // fraction of the deck half-beam at height fraction v (0 keel .. 1 sheer)
@@ -254,9 +255,20 @@ function hullForm({ L, W, keel, deck, bowRise = 0.03, transom = 0.75, camber = 0
         return [sd * F.hb(u) * F.xf((y - k) / (s - k)), y, F.z(u), rows[j][1]];
       }), [0, 0.02, 0]), null);
     }
-    b.add(orientOut(gridGeo(us, range(-1, 1, 6), (u, v) => {
-      const h = F.hb(u);
-      return [h * v, F.sheer(u) + camber * h * (1 - v * v), F.z(u), col.deck];
+    // deck; a well (cockpit) is a sunken floor inside |v| < vin between u0 and u1, with
+    // vertical walls made by doubling the grid lines on its edges
+    const wl = col.well;
+    let rowsU = us.map(u => ({ u, inU: false })), colsV = range(-1, 1, 6).map(v => ({ v, inV: false }));
+    if (wl) {
+      rowsU = us.filter(u => Math.abs(u - wl.u0) > 1e-4 && Math.abs(u - wl.u1) > 1e-4).map(u => ({ u, inU: u > wl.u0 && u < wl.u1 }));
+      rowsU.push({ u: wl.u0, inU: false, o: 0 }, { u: wl.u0, inU: true, o: 1 }, { u: wl.u1, inU: true, o: 0 }, { u: wl.u1, inU: false, o: 1 });
+      rowsU.sort((a, b) => a.u - b.u || (a.o || 0) - (b.o || 0));
+      const vi = wl.vin, out = v => ({ v, inV: false }), inn = v => ({ v, inV: true });
+      colsV = [out(-1), out(-(1 + vi) / 2), out(-vi), ...range(-vi, vi, 6).map(inn), out(vi), out((1 + vi) / 2), out(1)];
+    }
+    b.add(orientOut(gridGeo(rowsU, colsV, (r, c) => {
+      const h = F.hb(r.u), floor = r.inU && c.inV;
+      return [h * c.v, floor ? F.sheer(r.u) - wl.depth : F.sheer(r.u) + camber * h * (1 - c.v * c.v), F.z(r.u), floor ? wl.color : col.deck];
     }), [0, -1, 0]), null);
     // flat transom
     const k0 = F.keelY(0), s0 = F.sheer(0), h0 = F.hb(0), pts = [];
@@ -281,6 +293,24 @@ function addSail(b, luff, leech, depth, bands) {
     addTwoSided(b, g);
   }
 }
+// A rounded box (superellipsoid): cushions, consoles, canopies. e near 0 = boxy, 1 = ellipsoid.
+function blobGeo(w, h, d, color, e = 0.25, nu = 8, nv = 16) {
+  const f = (x, p) => Math.sign(x) * Math.pow(Math.abs(x), p);
+  return orientOut(gridGeo(range(-Math.PI / 2, Math.PI / 2, nu), range(-Math.PI, Math.PI, nv), (a, o) => {
+    const ca = f(Math.cos(a), e);
+    return [w / 2 * ca * f(Math.cos(o), e), h / 2 * f(Math.sin(a), e), d / 2 * ca * f(Math.sin(o), e), color];
+  }), [0, 0, 0]);
+}
+// A flat ribbon lying on the water along path(t) -> [x, z], width(t) (wake and foam).
+function ribbonGeo(path, width, y, color, n = 12) {
+  return orientOut(gridGeo(range(0, 1, n), [-1, 1], (t, s) => {
+    const [x, z] = path(t), [x2, z2] = path(Math.min(1, t + 0.01)), [x1, z1] = path(Math.max(0, t - 0.01));
+    const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz) || 1, w = width(t) * s;
+    return [x - dz / l * w, y, z + dx / l * w, color(t)];
+  }), [0, -1, 0]);
+}
+const shade = (hex, k) => '#' + new THREE.Color(hex).lerp(new THREE.Color(0, 0, 0), k).getHexString();
+const RAIL = '#e9edf0';
 const METAL = '#cfd5dc', RIG = '#3d434c', WOOD = '#b98a55', TEAK = '#d2a46c', TINT = '#1d2733', RUB = '#22272e';
 
 export const FLEET = {
@@ -293,32 +323,131 @@ function lakePiece(color, type) {
   const { H, T, C, L, S } = FLEET[color];
   const b = new Builder();
   switch (type) {
-    case 'k': // houseboat
-      b.add(hullGeo(0.86, 0.56, 0.16, 0.16, 0.95), H, [0, -0.06, 0]);
-      b.add(hullGeo(0.89, 0.59, 0.035, 0.16, 0.95), T, [0, 0.05, 0]);
-      b.add(new THREE.BoxGeometry(0.44, 0.3, 0.52), C, [0, 0.27, 0.04]);
-      for (const z of [-0.14, 0.04, 0.2]) b.add(new THREE.BoxGeometry(0.455, 0.09, 0.09), GLASS, [0, 0.3, z]);
-      b.add(new THREE.BoxGeometry(0.26, 0.09, 0.535), GLASS, [0, 0.3, 0.04]);
-      b.add(new THREE.BoxGeometry(0.1, 0.17, 0.535), T, [0, 0.215, 0.04]);
-      b.add(new THREE.BoxGeometry(0.56, 0.05, 0.68), T, [0, 0.445, 0.04]);
-      b.add(new THREE.CylinderGeometry(0.013, 0.013, 0.5, 6), L, [0, 0.72, 0.16]);
-      b.add(new THREE.BoxGeometry(0.008, 0.11, 0.18), T, [0, 0.91, 0.25]);
+    case 'k': { // houseboat: cabin with big windows, wooden decks, railed roof deck, canopy, slide, flag
+      const F = hullForm({ L: 0.88, W: 0.56, keel: 0.05, deck: 0.065, bowRise: 0.012, transom: 0.96, camber: 0.02, mid: 0.7, bowPow: 0.45 });
+      F.build(b, { bottom: L, boot: T, side: H, stripe: T, deck: '#c9a476' });
+      const dy = (z, x = 0) => F.deckY(F.u(z), x);
+      // cabin
+      const cz0 = 0.34, cz1 = -0.18, cw = 0.42, cy0 = 0.068, cy1 = 0.3, czc = (cz0 + cz1) / 2, cl = cz0 - cz1;
+      b.add(new THREE.BoxGeometry(cw, cy1 - cy0, cl), C, [0, (cy0 + cy1) / 2, czc]);
+      b.add(new THREE.BoxGeometry(cw + 0.008, 0.018, cl + 0.008), T, [0, cy0 + 0.012, czc]); // skirting trim
+      const win = (w, h, pos, axis) => { // framed window on a wall facing along axis ('x' or 'z')
+        const [x, y, z] = pos, fr = axis === 'x' ? [0.004, h + 0.016, w + 0.016] : [w + 0.016, h + 0.016, 0.004];
+        const gl = axis === 'x' ? [0.006, h, w] : [w, h, 0.006];
+        b.add(new THREE.BoxGeometry(...fr), '#f4f4f0', [x, y, z]);
+        b.add(new THREE.BoxGeometry(...gl), '#2f5673', [x + (axis === 'x' ? Math.sign(x) * 0.002 : 0), y, z + (axis === 'z' ? Math.sign(z) * 0.002 : 0)]);
+      };
+      for (const sd of [-1, 1]) for (const z of [-0.09, 0.05, 0.19]) win(0.095, 0.085, [sd * (cw / 2 + 0.001), 0.205, z], 'x');
+      win(0.15, 0.17, [0, 0.165, cz1 - 0.001], 'z');                       // sliding glass door
+      for (const sd of [-1, 1]) win(0.07, 0.085, [sd * 0.145, 0.205, cz1 - 0.001], 'z');
+      win(0.075, 0.17, [0.09, 0.165, cz0 + 0.001], 'z');                    // back door
+      b.add(new THREE.TorusGeometry(0.032, 0.011, 6, 16), '#e8452e', [-0.09, 0.2, cz0 + 0.012]); // life ring
+      for (let k = 0; k < 4; k++) b.add(new THREE.TorusGeometry(0.0325, 0.0118, 6, 2, 0.35), '#ffffff', [-0.09, 0.2, cz0 + 0.012], [0, 0, k * Math.PI / 2]);
+      // roof with fascia trim, railings, canopy and flag
+      const ry = cy1 + 0.014, rw = 0.5, rl = 0.6, rzc = czc;
+      b.add(new THREE.BoxGeometry(rw + 0.006, 0.016, rl + 0.006), T, [0, cy1 + 0.004, rzc]);
+      b.add(new THREE.BoxGeometry(rw, 0.016, rl), H, [0, ry, rzc]);
+      const top = ry + 0.008, rh = 0.055, ex = rw / 2 - 0.015, ez0 = rzc + rl / 2 - 0.015, ez1 = rzc - rl / 2 + 0.015;
+      const corners = [[-ex, ez0], [-ex, ez1], [ex, ez1], [ex, ez0]];
+      for (let i = 0; i < 3; i++) { // three sides; the back stays open for the ladder
+        const [x0, z0] = corners[i], [x1, z1] = corners[i + 1], n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.12));
+        b.limb([x0, top + rh, z0], [x1, top + rh, z1], 0.005, RAIL);
+        b.limb([x0, top + rh * 0.5, z0], [x1, top + rh * 0.5, z1], 0.0035, RAIL, 5);
+        for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n; b.limb([x0 + (x1 - x0) * t, top, z0 + (z1 - z0) * t], [x0 + (x1 - x0) * t, top + rh, z0 + (z1 - z0) * t], 0.004, RAIL, 5); }
+      }
+      for (const [x, z] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.06], [0.15, 0.06]]) b.limb([x, top, z], [x, 0.5, z], 0.006, RAIL, 6);
+      b.add(blobGeo(0.36, 0.028, 0.26, T, 0.18), null, [0, 0.512, -0.04]);   // canopy
+      for (const sd of [-1, 1]) {                                            // loungers under it
+        b.add(blobGeo(0.07, 0.022, 0.12, S, 0.3), null, [sd * 0.08, top + 0.02, -0.03]);
+        b.add(blobGeo(0.07, 0.05, 0.02, S, 0.3), null, [sd * 0.08, top + 0.045, 0.035], [0.45, 0, 0]);
+      }
+      b.limb([0, top, 0.3], [0, 0.95, 0.3], 0.006, METAL, 6);                // flagpole
+      b.add(new THREE.SphereGeometry(0.011, 8, 6), T, [0, 0.955, 0.3]);
+      addTwoSided(b, gridGeo(range(0, 1, 6), [0, 1], (t, v) => [0.012 * Math.sin(t * 5), 0.84 + v * 0.075, 0.305 + t * 0.13, T]));
+      // ladder up the back, and a water slide curling down the starboard side
+      for (const sd of [-1, 1]) b.limb([-0.15 + sd * 0.03, cy0, cz0 + 0.012], [-0.15 + sd * 0.03, top + rh, cz0 + 0.012], 0.0045, RAIL, 5);
+      for (let k = 1; k <= 5; k++) { const y = cy0 + (top - cy0) * k / 5; b.limb([-0.18, y, cz0 + 0.012], [-0.12, y, cz0 + 0.012], 0.0035, RAIL, 5); }
+      // the slide is an open trough: a half-pipe swept along a curve
+      const slide = new THREE.CatmullRomCurve3([[0.2, top + 0.014, 0.27], [0.3, 0.275, 0.21], [0.345, 0.185, 0.09], [0.355, 0.105, -0.03], [0.37, 0.045, -0.11], [0.41, 0.018, -0.15]].map(p => new THREE.Vector3(...p)));
+      const sideV = new THREE.Vector3(), upV = new THREE.Vector3();
+      addTwoSided(b, gridGeo(range(0, 1, 30), range(-0.15, Math.PI + 0.15, 8), (t, a) => {
+        const c = slide.getPointAt(t), tg = slide.getTangentAt(t);
+        sideV.crossVectors(tg, UP).normalize(); upV.crossVectors(sideV, tg).normalize();
+        const p = c.addScaledVector(sideV, 0.026 * Math.cos(a)).addScaledVector(upV, -0.02 * Math.sin(a));
+        return [p.x, p.y, p.z, T];
+      }));
+      // front porch: railing round the bow, two deck chairs; fenders on the hull sides
+      const edge = (u, sd) => [sd * F.hb(u) * 0.9, F.deckY(u, F.hb(u) * 0.9), F.z(u)];
+      const pu = [0.72, 0.8, 0.88, 0.95, 1];
+      for (const sd of [-1, 1]) {
+        for (let i = 0; i < pu.length - 1; i++) {
+          const a = edge(pu[i], sd), c = edge(pu[i + 1], sd);
+          b.limb([a[0], a[1] + 0.05, a[2]], [c[0], c[1] + 0.05, c[2]], 0.0045, RAIL, 5);
+          b.limb([a[0], a[1], a[2]], [a[0], a[1] + 0.05, a[2]], 0.004, RAIL, 5);
+        }
+        b.add(blobGeo(0.06, 0.018, 0.06, T, 0.3), null, [sd * 0.1, dy(-0.27) + 0.03, -0.27]);
+        b.add(blobGeo(0.06, 0.06, 0.016, T, 0.3), null, [sd * 0.1, dy(-0.27) + 0.06, -0.24], [0.3, 0, 0]);
+        for (const z of [0.15, -0.08]) b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.055, 8), '#f2f2f2', [sd * (F.hb(F.u(z)) + 0.012), 0.035, z]);
+      }
       break;
-    case 'q': { // speedboat: the longest, widest boat
-      const tilt = [0.06, 0, 0];
-      b.add(hullGeo(0.96, 0.46, 0.17, 0.45, 0.85), H, [0, -0.05, 0], tilt);
-      b.add(hullGeo(0.98, 0.48, 0.04, 0.45, 0.85), T, [0, 0.05, 0], tilt);
-      b.add(new THREE.BoxGeometry(0.38, 0.15, 0.02), GLASS, [0, 0.23, -0.1], [-0.55, 0, 0]);
-      b.add(new THREE.BoxGeometry(0.32, 0.08, 0.13), C, [0, 0.17, 0.1]);
-      b.add(new THREE.BoxGeometry(0.32, 0.14, 0.04), C, [0, 0.22, 0.17]);
-      b.add(new THREE.TorusGeometry(0.21, 0.022, 6, 16, Math.PI), T, [0, 0.15, 0.26], [0, 0, 0], [1, 1.5, 1]);
-      b.add(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 5), L, [0, 0.54, 0.26]);
-      b.add(new THREE.SphereGeometry(0.026, 8, 6), T, [0, 0.63, 0.26]);
-      // small white wake behind the stern
-      const wake = new THREE.ShapeGeometry(new THREE.Shape([
-        new THREE.Vector2(-0.14, -0.44), new THREE.Vector2(0.14, -0.44), new THREE.Vector2(0.32, -0.66),
-        new THREE.Vector2(0.18, -0.66), new THREE.Vector2(0, -0.5), new THREE.Vector2(-0.18, -0.66), new THREE.Vector2(-0.32, -0.66)]));
-      b.add(wake, '#ffffff', [0, 0.012, 0], [-Math.PI / 2, 0, 0]);
+    }
+    case 'q': { // speedboat: a wake boat planing bow-up, sunken cockpit, wraparound windscreen, tower
+      const qb = new Builder();
+      const F = hullForm({ L: 0.96, W: 0.44, keel: 0.075, deck: 0.085, bowRise: 0.06, transom: 0.86, camber: 0.08, mid: 0.4 });
+      const u0 = 0.1, u1 = 0.6, depth = 0.045, floorC = shade(C, 0.22);
+      F.build(qb, { bottom: L, boot: T, side: H, stripe: T, deck: C, well: { u0, u1, vin: 0.8, depth, color: floorC } });
+      const dy = (z, x = 0) => F.deckY(F.u(z), x), fy = z => F.sheer(F.u(z)) - depth;
+      // wraparound tinted windscreen with a metal top rail
+      const wsP = (s, t) => { const x = 0.185 * s, z = -0.112 + 0.075 * s * s; return [x, dy(z, x) - 0.004 + t * 0.085, z + t * 0.045]; };
+      addTwoSided(qb, gridGeo(range(-1, 1, 14), [0, 1], (s, t) => [...wsP(s, t), '#4b86a8']));
+      for (let i = 0; i < 8; i++) qb.limb(wsP(-1 + i / 4, 1), wsP(-1 + (i + 1) / 4, 1), 0.004, METAL, 5);
+      // helm console with wheel (starboard), passenger console, bucket seats
+      for (const sd of [-1, 1]) {
+        qb.add(blobGeo(0.11, 0.075, 0.07, C, 0.2), null, [sd * 0.1, fy(-0.05) + 0.037, -0.055]);
+        qb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), METAL, [sd * 0.1, fy(0.05) + 0.015, 0.05]);
+        qb.add(blobGeo(0.1, 0.034, 0.09, S, 0.3), null, [sd * 0.1, fy(0.05) + 0.045, 0.05]);
+        qb.add(blobGeo(0.1, 0.09, 0.03, S, 0.3), null, [sd * 0.1, fy(0.05) + 0.1, 0.1], [0.2, 0, 0]);
+      }
+      qb.add(new THREE.TorusGeometry(0.026, 0.005, 6, 18), RUB, [0.1, fy(-0.05) + 0.09, -0.02], [0.6, 0, 0]);
+      qb.add(new THREE.BoxGeometry(0.07, 0.004, 0.03), '#1a2a3a', [0.1, fy(-0.05) + 0.076, -0.06], [0.4, 0, 0]); // dash screen
+      // U-shaped rear lounge
+      const bz = F.z(u0);
+      qb.add(blobGeo(0.32, 0.035, 0.08, S, 0.3), null, [0, fy(bz) + 0.02, bz - 0.05]);
+      qb.add(blobGeo(0.32, 0.07, 0.028, S, 0.3), null, [0, fy(bz) + 0.06, bz - 0.012], [-0.12, 0, 0]);
+      for (const sd of [-1, 1]) qb.add(blobGeo(0.065, 0.035, 0.15, S, 0.3), null, [sd * 0.13, fy(0.24) + 0.02, 0.24]);
+      // wakeboard tower with speakers and a flag
+      const tz0 = 0.11, tz1 = 0.05, ty = 0.4;
+      for (const sd of [-1, 1]) {
+        const base = [sd * 0.19, dy(tz0, 0.19), tz0];
+        qb.limb(base, [sd * 0.14, ty, tz1], 0.011, METAL);
+        qb.add(new THREE.CylinderGeometry(0.019, 0.016, 0.045, 10), RUB, [sd * 0.1, ty - 0.028, tz1 + 0.012], [Math.PI / 2 - 0.4, 0, 0]);
+      }
+      qb.limb([-0.14, ty, tz1], [0.14, ty, tz1], 0.011, METAL);
+      qb.limb([0, ty, tz1], [0, 0.62, tz1 + 0.02], 0.005, METAL, 6);
+      addTwoSided(qb, gridGeo(range(0, 1, 5), [0, 1], (t, v) => [0.01 * Math.sin(t * 5), 0.555 + v * 0.06, tz1 + 0.02 + t * 0.1, T]));
+      // bow rail, navigation lights, teak swim platform with ladder
+      const edge = (u, sd) => { const h = F.hb(u) * 0.88; return [sd * h, F.deckY(u, h), F.z(u)]; };
+      const pu = [0.72, 0.8, 0.88, 0.95, 0.99];
+      for (const sd of [-1, 1]) {
+        for (let i = 0; i < pu.length - 1; i++) {
+          const a = edge(pu[i], sd), c = edge(pu[i + 1], sd);
+          qb.limb([a[0], a[1] + 0.035, a[2]], [c[0], c[1] + 0.035, c[2]], 0.0045, METAL, 5);
+          if (i % 2 === 0) qb.limb(a, [a[0], a[1] + 0.035, a[2]], 0.004, METAL, 5);
+        }
+        const nl = edge(0.9, sd);
+        qb.add(new THREE.SphereGeometry(0.009, 6, 4), sd > 0 ? '#2ecc71' : '#e74c3c', [nl[0] * 1.05, nl[1] + 0.005, nl[2]]);
+      }
+      qb.add(new THREE.BoxGeometry(0.36, 0.012, 0.07), TEAK, [0, 0.02, 0.48 + 0.035]);
+      for (const sd of [-1, 1]) qb.limb([sd * 0.03, 0.02, 0.545], [sd * 0.03, -0.03, 0.55], 0.004, METAL, 5);
+      const boat = qb.build();
+      boat.rotateX(0.06);          // bow up, planing
+      boat.translate(0, 0.012, 0);
+      b.add(boat, null);
+      // foaming wake: prop wash narrowing astern and two spreading wake lines, broken foam
+      // that fades towards the colour of the water
+      const foam = (t, k) => '#' + new THREE.Color('#ffffff').lerp(new THREE.Color('#9fd6ea'), Math.min(1, Math.pow(t, 1.3) * 0.85 + (Math.sin(t * k) > 0.55 ? 0.18 : 0))).getHexString();
+      b.add(ribbonGeo(t => [0, 0.47 + 0.2 * t], t => 0.1 * Math.pow(1 - t, 1.4) + 0.004, 0.012, t => foam(t, 31), 16), null);
+      for (const sd of [-1, 1]) b.add(ribbonGeo(t => [sd * (0.16 + 0.16 * t + 0.04 * t * t), 0.45 + 0.22 * t], t => 0.022 * (1 - 0.5 * t), 0.013, t => foam(t, 23 + sd * 4), 16), null);
       break;
     }
     case 'r': { // lighthouse
