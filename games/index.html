@@ -69,6 +69,7 @@
     .cowboy   { --bg: linear-gradient(160deg, #c8742f, #6b3410); }
     .defender { --bg: linear-gradient(160deg, #23306b, #07091c); }
     .gasman   { --bg: linear-gradient(160deg, #3a3f48, #121418); }
+    .chess    { --bg: linear-gradient(160deg, #2f9fd0, #0d3f66); }
   </style>
 </head>
 <body>
@@ -155,6 +156,37 @@
       </svg>
       <span class="name">Gas Man</span>
       <span class="tag">Grab the gas, dodge the cops</span>
+    </a>
+
+    <!-- Chess -->
+    <a class="game chess" href="chess/index.html">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <!-- lake chessboard: shallow and deep water squares -->
+        <rect x="16" y="16" width="128" height="128" rx="10" fill="#a8763f" stroke="#5a3613" stroke-width="4"/>
+        <g>
+          <rect x="24" y="24" width="28" height="28" fill="#5fdacd"/><rect x="52" y="24" width="28" height="28" fill="#1d6ea8"/>
+          <rect x="80" y="24" width="28" height="28" fill="#5fdacd"/><rect x="108" y="24" width="28" height="28" fill="#1d6ea8"/>
+          <rect x="24" y="52" width="28" height="28" fill="#1d6ea8"/><rect x="52" y="52" width="28" height="28" fill="#5fdacd"/>
+          <rect x="80" y="52" width="28" height="28" fill="#1d6ea8"/><rect x="108" y="52" width="28" height="28" fill="#5fdacd"/>
+          <rect x="24" y="80" width="28" height="28" fill="#5fdacd"/><rect x="52" y="80" width="28" height="28" fill="#1d6ea8"/>
+          <rect x="80" y="80" width="28" height="28" fill="#5fdacd"/><rect x="108" y="80" width="28" height="28" fill="#1d6ea8"/>
+          <rect x="24" y="108" width="28" height="28" fill="#1d6ea8"/><rect x="52" y="108" width="28" height="28" fill="#5fdacd"/>
+          <rect x="80" y="108" width="28" height="28" fill="#1d6ea8"/><rect x="108" y="108" width="28" height="28" fill="#5fdacd"/>
+        </g>
+        <!-- wake -->
+        <path d="M14 104 Q30 88 50 94 L52 112 Q32 118 14 112 Z" fill="#ffffff" opacity="0.95"/>
+        <path d="M18 86 Q30 78 42 82 M20 124 Q34 118 46 121" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+        <!-- speedboat -->
+        <g transform="rotate(-10 92 96)">
+          <path d="M44 88 H110 Q132 88 152 76 Q146 100 128 110 Q120 115 106 115 H52 Q44 115 44 107 Z"
+                fill="#fdfdfb" stroke="#23344d" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M48 100 H114 Q130 98 142 90" fill="none" stroke="#f6c21c" stroke-width="6" stroke-linecap="round"/>
+          <path d="M80 88 L92 64 Q95 61 99 64 L106 88 Z" fill="#8fdcff" stroke="#23344d" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M58 88 V72 Q58 69 61 69 H69 V88" fill="#f6c21c" stroke="#23344d" stroke-width="3.5" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <span class="name">Chess</span>
+      <span class="tag">Classic board or a day on the lake</span>
     </a>
   </main>
 </body>

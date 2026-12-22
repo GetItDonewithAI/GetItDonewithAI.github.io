@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a211b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Chess</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--page);
+      min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+      transition: background 0.3s;
+    }
+    button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .hidden { display: none !important; }
+
+    /* ---------- theme colours ---------- */
+    body.theme-classic {
+      --page: radial-gradient(circle at 50% 0%, #4a3a2e 0%, #211912 75%);
+      --text: #f4ead8;
+      --muted: #c9b79c;
+      --panel: rgba(30, 22, 16, 0.78);
+      --panel-border: rgba(240, 220, 184, 0.18);
+      --btn: #5a4330; --btn-hover: #6e5239; --btn-text: #f7ecd8;
+      --accent: #e8b04a; --accent-text: #2a1c0c;
+      --light: #efdcb6; --dark: #9c6a3c;
+      --frame: linear-gradient(145deg, #5b3a1f, #3a2312);
+      --label: #f0dcb8;
+      --sel: rgba(246, 210, 72, 0.55);
+      --last: rgba(234, 196, 70, 0.38);
+      --dot: rgba(40, 24, 10, 0.32);
+      --ring: rgba(40, 24, 10, 0.34);
+      --cursor: #3fa6ff;
+      --hint: rgba(80, 200, 120, 0.6);
+      --card: #f6ead4; --card-text: #2b1d10;
+    }
+    body.theme-lake {
+      --page: linear-gradient(180deg, #9fdcf5 0%, #5fb7dc 35%, #2a7fae 100%);
+      --text: #0d2a3f;
+      --muted: #2f5a75;
+      --panel: rgba(255, 248, 231, 0.88);
+      --panel-border: rgba(130, 90, 40, 0.35);
+      --btn: #b98450; --btn-hover: #c99462; --btn-text: #fffaf0;
+      --accent: #ff8a1f; --accent-text: #1d1206;
+      --light: #4fd3c8; --dark: #1d6ea8;
+      --frame: #a8763f;
+      --label: #fff4dc;
+      --sel: rgba(255, 245, 150, 0.55);
+      --last: rgba(255, 255, 255, 0.28);
+      --dot: rgba(255, 255, 255, 0.6);
+      --ring: rgba(255, 255, 255, 0.75);
+      --cursor: #ff8a1f;
+      --hint: rgba(255, 220, 60, 0.7);
+      --card: #fff6e2; --card-text: #0d2a3f;
+    }
+
+    /* ---------- layout ---------- */
+    .back {
+      position: fixed; top: 8px; left: 10px; z-index: 45;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      color: var(--text); text-decoration: none; font-size: 0.9rem; font-weight: 600;
+    }
+    .back:hover, .back:focus-visible { background: var(--btn); color: var(--btn-text); outline: none; }
+
+    #play {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; padding: 46px 8px 20px;
+    }
+    .board-col { display: flex; flex-direction: column; gap: 6px; }
+    .side {
+      width: min(100%, var(--boardpx));
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    /* wide screens: move list beside the board; narrow screens: below it */
+    @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+      #play { flex-direction: row; align-items: flex-start; justify-content: center; padding-top: 44px; }
+      .side { width: 290px; margin-top: 42px; }
+      .side .moves { max-height: calc(var(--boardpx) - 150px); min-height: 120px; }
+    }
+
+    /* ---------- player bars ---------- */
+    .pbar {
+      display: flex; align-items: center; gap: 8px; min-height: 36px;
+      padding: 4px 10px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      font-size: 0.95rem;
+    }
+    .pbar.turn { box-shadow: 0 0 0 2px var(--accent) inset; }
+    .pbar .chip { width: 26px; height: 26px; flex: none; }
+    .pbar .chip svg, .caps svg { width: 100%; height: 100%; display: block; }
+    .pbar .who { font-weight: 700; white-space: nowrap; }
+    .caps { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; flex: 1; }
+    .caps span { width: 20px; height: 20px; margin-right: -5px; }
+    body.theme-classic .caps .pc-b svg, body.theme-classic .caps svg { filter: drop-shadow(0 0 1px rgba(255, 240, 210, 0.85)); }
+    .caps .adv { margin-left: 10px; width: auto; height: auto; font-size: 0.85rem; color: var(--muted); font-weight: 700; }
+    .thinking { margin-left: auto; font-size: 0.85rem; font-style: italic; color: var(--muted); white-space: nowrap; }
+    .thinking i { display: inline-block; animation: blink 1.2s infinite; font-style: normal; }
+    .thinking i:nth-child(2) { animation-delay: 0.2s; }
+    .thinking i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+    /* ---------- board ---------- */
+    .frame {
+      position: relative;
+      padding: var(--lab);
+      background: var(--frame);
+      border-radius: calc(var(--lab) * 0.5);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    body.theme-lake .frame {
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 calc(var(--sq) * 0.9), rgba(60,30,8,0.55) calc(var(--sq) * 0.9) calc(var(--sq) * 0.9 + 2px)),
+        repeating-linear-gradient(0deg, #b07d46 0 calc(var(--lab) * 0.48), #6b4219 calc(var(--lab) * 0.48) calc(var(--lab) * 0.5), #a26f3a calc(var(--lab) * 0.5) var(--lab));
+      box-shadow: 0 10px 28px rgba(0, 40, 70, 0.45), inset 0 0 0 2px #6b4219;
+    }
+    #board {
+      position: relative;
+      width: calc(var(--sq) * 8); height: calc(var(--sq) * 8);
+      display: grid;
+      grid-template-columns: repeat(8, var(--sq));
+      grid-template-rows: repeat(8, var(--sq));
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    body.theme-lake #board { box-shadow: inset 0 0 0 3px rgba(40, 20, 0, 0.5); border-radius: 3px; }
+    .sq { position: relative; }
+    .sq.light { background: var(--light); }
+    .sq.dark { background: var(--dark); }
+    body.theme-lake .sq.light {
+      background: radial-gradient(circle at 28% 22%, rgba(255,255,255,0.38), rgba(255,255,255,0) 58%), linear-gradient(160deg, #6fe2d6, #3cc3c0);
+    }
+    body.theme-lake .sq.dark {
+      background: radial-gradient(circle at 72% 75%, rgba(140,220,255,0.18), rgba(0,0,0,0) 60%), linear-gradient(160deg, #2479b6, #175f97);
+    }
+    .sq .hl { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .sq.last .hl { background: var(--last); }
+    .sq.sel .hl { background: var(--sel); }
+    .sq.hint .hl { box-shadow: inset 0 0 0 calc(var(--sq) * 0.07) var(--hint); }
+    .sq.hover .hl { box-shadow: inset 0 0 0 calc(var(--sq) * 0.06) rgba(255, 255, 255, 0.75); }
+    .sq.cursor .hl { box-shadow: inset 0 0 0 calc(var(--sq) * 0.06) var(--cursor); }
+    .sq.check .hl {
+      background: radial-gradient(circle, rgba(255, 40, 30, 0.95) 0%, rgba(255, 40, 30, 0.55) 40%, rgba(255, 0, 0, 0) 72%);
+      animation: checkpulse 1.2s ease-in-out infinite;
+    }
+    @keyframes checkpulse { 50% { opacity: 0.65; } }
+    .dot {
+      position: absolute; left: 50%; top: 50%; z-index: 2; pointer-events: none;
+      width: 30%; height: 30%; transform: translate(-50%, -50%);
+      border-radius: 50%; background: var(--dot);
+    }
+    .ringm {
+      position: absolute; inset: 3%; z-index: 2; pointer-events: none;
+      border-radius: 50%; border: calc(var(--sq) * 0.075) solid var(--ring);
+    }
+    .piece { position: absolute; inset: 0; z-index: 3; pointer-events: none; will-change: transform; }
+    .piece svg { width: 100%; height: 100%; display: block; }
+    .piece.lifted { opacity: 0.3; }
+    .ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; width: var(--sq); height: var(--sq); }
+    .ghost svg { width: 100%; height: 100%; transform: scale(1.12); }
+    body.theme-classic .pc-w svg { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.45)); }
+    body.theme-classic .pc-b svg { filter: drop-shadow(0 1px 1px rgba(255,240,210,0.25)); }
+    body.theme-lake .pc-w svg { filter: drop-shadow(0 2px 2px rgba(0,30,60,0.45)); }
+    body.theme-lake .pc-b svg { filter: drop-shadow(0 0 1.5px rgba(255,255,255,0.9)) drop-shadow(0 2px 2px rgba(0,20,50,0.4)); }
+
+    /* gentle water ripple (Lake Day only) */
+    .ripple { display: none; position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+    body.theme-lake .ripple { display: block; }
+    .ripple::before, .ripple::after {
+      content: ""; position: absolute; inset: -20%;
+      background:
+        repeating-linear-gradient(112deg, rgba(255,255,255,0.075) 0 2px, rgba(255,255,255,0) 2px 26px),
+        repeating-linear-gradient(68deg, rgba(255,255,255,0.05) 0 2px, rgba(255,255,255,0) 2px 34px);
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    .ripple::after { animation-duration: 23s; animation-direction: alternate-reverse; opacity: 0.6; }
+    @keyframes drift {
+      from { transform: translate(0, 0) skewX(0deg); }
+      to { transform: translate(5%, 3%) skewX(3deg); }
+    }
+
+    /* edge labels */
+    .lbl {
+      position: absolute; font-size: calc(var(--lab) * 0.62); font-weight: 700; color: var(--label);
+      display: flex; align-items: center; justify-content: center; pointer-events: none;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.5);
+    }
+
+    /* effects */
+    .fx { position: absolute; z-index: 5; pointer-events: none; width: 0; height: 0; }
+    .drop {
+      position: absolute; left: 0; top: 0; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #bdf1ff 55%, #63c9ef);
+      animation: drop 0.75s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+    }
+    @keyframes drop {
+      0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+      70% { opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 0; }
+    }
+    .splashring {
+      position: absolute; left: 0; top: 0; width: var(--sq); height: var(--sq);
+      border-radius: 50%; border: 3px solid rgba(255,255,255,0.9);
+      animation: splashring 0.7s ease-out forwards;
+    }
+    @keyframes splashring { from { transform: translate(-50%, -50%) scale(0.2); opacity: 1; } to { transform: translate(-50%, -50%) scale(1.3); opacity: 0; } }
+    .wake {
+      position: absolute; z-index: 6; pointer-events: none; transform: translate(-50%, -100%);
+      background: #ffd21f; color: #3a1d00; border: 2px solid #3a1d00; border-radius: 8px;
+      padding: 2px 8px; font-weight: 800; font-size: max(12px, calc(var(--sq) * 0.2)); white-space: nowrap;
+      animation: wakeflash 0.45s steps(2, start) 4, wakefade 2.4s forwards;
+    }
+    @keyframes wakeflash { 50% { visibility: hidden; } }
+    @keyframes wakefade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ripple::before, .ripple::after, .sq.check .hl, .thinking i { animation: none; }
+    }
+
+    /* ---------- side panel ---------- */
+    .status {
+      padding: 10px 12px; border-radius: 10px; font-weight: 700; text-align: center;
+      background: var(--panel); border: 1px solid var(--panel-border); min-height: 42px;
+    }
+    .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .btn {
+      padding: 9px 4px; border-radius: 9px; border: 0; cursor: pointer;
+      background: var(--btn); color: var(--btn-text); font-weight: 700; font-size: 0.9rem;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.3);
+    }
+    .btn:hover:not(:disabled), .btn:focus-visible { background: var(--btn-hover); outline: none; }
+    .btn:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+    .btn:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.primary { background: var(--accent); color: var(--accent-text); }
+    .moves {
+      margin: 0; padding: 6px 8px; list-style: none; overflow-y: auto;
+      max-height: 34vh; min-height: 60px;
+      background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px;
+      font-variant-numeric: tabular-nums; font-size: 0.95rem;
+    }
+    .moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; padding: 2px 0; }
+    .moves .num { color: var(--muted); }
+    .moves .cur { background: var(--accent); color: var(--accent-text); border-radius: 4px; padding: 0 4px; justify-self: start; }
+    .moves .empty { color: var(--muted); grid-column: 1 / -1; text-align: center; font-style: italic; }
+    .keys { font-size: 0.78rem; color: var(--muted); text-align: center; line-height: 1.5; }
+    .keys b { font-weight: 700; color: var(--text); }
+    @media (hover: none) { .keys { display: none; } }
+
+    /* ---------- overlays ---------- */
+    .overlay {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: rgba(10, 8, 6, 0.55);
+    }
+    body.theme-lake .overlay { background: rgba(5, 40, 70, 0.45); }
+    #setup { background: var(--page); align-items: flex-start; overflow-y: auto; padding-top: 50px; }
+    .card {
+      background: var(--card); color: var(--card-text);
+      border-radius: 18px; padding: 20px; width: min(100%, 460px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .card h1, .card h2 { margin: 0 0 4px; text-align: center; }
+    .card h1 { font-size: 2.2rem; letter-spacing: 0.04em; }
+    .card .sub { text-align: center; margin: 0 0 14px; opacity: 0.75; }
+    .row { margin: 12px 0; }
+    .row > .label { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 5px; }
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+    .seg button {
+      padding: 10px 4px; border-radius: 10px; cursor: pointer; font-weight: 700;
+      background: rgba(0,0,0,0.07); border: 2px solid rgba(0,0,0,0.12); color: inherit;
+    }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: rgba(0,0,0,0.25); }
+    .seg button:focus-visible { outline: 3px solid var(--cursor); outline-offset: 1px; }
+    .record { font-size: 0.85rem; text-align: center; margin-top: 6px; opacity: 0.8; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+    .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+    .preview { display: flex; justify-content: center; gap: 2px; margin: 4px 0 2px; }
+    .preview span { width: 44px; height: 44px; }
+    .preview svg { width: 100%; height: 100%; }
+    .actions { display: flex; gap: 8px; margin-top: 16px; }
+    .actions .btn { flex: 1; padding: 13px 8px; font-size: 1.05rem; }
+    .promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .promo-choices button {
+      border: 2px solid rgba(0,0,0,0.15); border-radius: 12px; cursor: pointer; padding: 6px 2px;
+      background: rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 0.8rem; font-weight: 700;
+    }
+    body.theme-lake .promo-choices button { background: linear-gradient(160deg, #5fd9cf, #2a86bf); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+    .promo-choices button:hover, .promo-choices button:focus-visible { border-color: var(--accent); outline: none; }
+    .promo-choices svg { width: 64px; height: 64px; max-width: 100%; }
+    .banner h2 { font-size: 1.7rem; }
+    .banner p { text-align: center; margin: 6px 0 0; font-size: 1.05rem; }
+  </style>
+</head>
+<body class="theme-classic">
+  <a class="back" href="../index.html">&larr; Arcade</a>
+
+  <main id="play">
+    <div class="board-col">
+      <div class="pbar" id="barTop"></div>
+      <div class="frame" id="frame">
+        <div id="board" aria-label="Chess board"></div>
+      </div>
+      <div class="pbar" id="barBottom"></div>
+    </div>
+    <aside class="side">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="controls">
+        <button class="btn" id="bUndo" title="Undo (U)">Undo</button>
+        <button class="btn" id="bHint" title="Hint">Hint</button>
+        <button class="btn" id="bFlip" title="Flip board (F)">Flip</button>
+        <button class="btn" id="bNew" title="New game (N)">New</button>
+        <button class="btn" id="bTheme" title="Switch theme (T)">Theme</button>
+        <button class="btn" id="bMute" title="Mute (M)">Sound</button>
+        <button class="btn" id="bDraw" title="Offer a draw">Draw</button>
+        <button class="btn" id="bResign" title="Resign">Resign</button>
+      </div>
+      <ol class="moves" id="moves"></ol>
+      <div class="keys">
+        <b>Arrows</b> move &middot; <b>Enter</b> select/move &middot; <b>Esc</b> deselect<br>
+        <b>U</b> undo &middot; <b>N</b> new &middot; <b>F</b> flip &middot; <b>T</b> theme &middot; <b>M</b> mute &middot; <b>H</b> hint
+      </div>
+    </aside>
+  </main>
+
+  <!-- setup / title screen -->
+  <div class="overlay" id="setup">
+    <div class="card">
+      <h1 id="setupTitle">Chess</h1>
+      <div class="preview" id="preview"></div>
+      <p class="sub" id="setupSub">Pick your game</p>
+      <div class="row">
+        <div class="label">Theme</div>
+        <div class="seg" data-group="theme">
+          <button data-val="classic">Classic</button>
+          <button data-val="lake">Lake Day</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label">Players</div>
+        <div class="seg" data-group="mode">
+          <button data-val="cpu">1 Player</button>
+          <button data-val="2p">2 Players</button>
+        </div>
+      </div>
+      <div class="row" id="rowLevel">
+        <div class="label">Computer level</div>
+        <div class="seg" data-group="level">
+          <button data-val="beginner">Beginner</button>
+          <button data-val="easy">Easy</button>
+          <button data-val="medium">Medium</button>
+          <button data-val="hard">Hard</button>
+        </div>
+        <div class="record" id="record"></div>
+      </div>
+      <div class="row" id="rowSide">
+        <div class="label">You play</div>
+        <div class="seg" data-group="side">
+          <button data-val="w" id="sideW">White</button>
+          <button data-val="b" id="sideB">Black</button>
+          <button data-val="r">Random</button>
+        </div>
+      </div>
+      <div class="row hidden" id="rowFlip">
+        <label class="check-row"><input type="checkbox" id="autoFlip"> Auto-flip the board each turn</label>
+      </div>
+      <div class="actions">
+        <button class="btn hidden" id="bResume">Back to game</button>
+        <button class="btn primary" id="bStart">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- promotion picker -->
+  <div class="overlay hidden" id="promo">
+    <div class="card">
+      <h2 id="promoTitle">Promote pawn</h2>
+      <div class="promo-choices" id="promoChoices"></div>
+      <div class="actions"><button class="btn" id="promoCancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <!-- end-of-game banner -->
+  <div class="overlay hidden" id="banner">
+    <div class="card banner">
+      <h2 id="bannerTitle"></h2>
+      <p id="bannerSub"></p>
+      <div class="actions">
+        <button class="btn" id="bView">View board</button>
+        <button class="btn primary" id="bAgain">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- confirm dialog (resign / draw offer) -->
+  <div class="overlay hidden" id="confirm">
+    <div class="card">
+      <h2 id="confirmTitle"></h2>
+      <p class="sub" id="confirmText"></p>
+      <div class="actions">
+        <button class="btn" id="confirmNo">No</button>
+        <button class="btn primary" id="confirmYes">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
