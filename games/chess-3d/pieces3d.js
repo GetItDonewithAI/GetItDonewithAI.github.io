@@ -311,6 +311,29 @@ function ribbonGeo(path, width, y, color, n = 12) {
 }
 const shade = (hex, k) => '#' + new THREE.Color(hex).lerp(new THREE.Color(0, 0, 0), k).getHexString();
 const RAIL = '#e9edf0';
+// A craggy rock: a subdivided icosahedron pushed in and out by a position hash, flat-shaded.
+function rockGeo(r, seed) {
+  const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const h = Math.sin(v.x * 91.7 + v.y * 47.3 + v.z * 63.1 + seed * 12.9) * 43758.5453;
+    v.multiplyScalar(1 + 0.28 * (h - Math.floor(h) - 0.5));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); // non-indexed, so every facet stays flat
+  return g;
+}
+// A torus with crisp colour bands: bands = [[a0, a1], ...] angles painted `band`, the rest `base`.
+function bandedTorus(R, r, base, band, bands, nu = 28, nv = 10) {
+  const us = range(0, Math.PI * 2, nu).map(a => ({ a, o: 0 }));
+  for (const [a0, a1] of bands) us.push({ a: a0, o: -1, c: base }, { a: a0, o: 1, c: band }, { a: a1, o: -1, c: band }, { a: a1, o: 1, c: base });
+  us.sort((x, y) => x.a - y.a || x.o - y.o);
+  const inBand = a => bands.some(([a0, a1]) => a > a0 && a < a1);
+  return orientOut(gridGeo(us, range(0, Math.PI * 2, nv), (u, v) => {
+    const k = R + r * Math.cos(v);
+    return [k * Math.cos(u.a), r * Math.sin(v), k * Math.sin(u.a), u.c || (inBand(u.a) ? band : base)];
+  }), [0, 0, 0]);
+}
 const METAL = '#cfd5dc', RIG = '#3d434c', WOOD = '#b98a55', TEAK = '#d2a46c', TINT = '#1d2733', RUB = '#22272e';
 
 export const FLEET = {
@@ -450,18 +473,38 @@ function lakePiece(color, type) {
       for (const sd of [-1, 1]) b.add(ribbonGeo(t => [sd * (0.16 + 0.16 * t + 0.04 * t * t), 0.45 + 0.22 * t], t => 0.022 * (1 - 0.5 * t), 0.013, t => foam(t, 23 + sd * 4), 16), null);
       break;
     }
-    case 'r': { // lighthouse
-      b.add(new THREE.DodecahedronGeometry(0.3, 0), '#8b9098', [0, 0.0, 0], [0, 0.4, 0], [1, 0.35, 1]);
-      const r = y => 0.17 - (y - 0.06) * 0.1;
+    case 'r': { // lighthouse on a rocky islet: striped tower, door and windows, gallery, lantern, dome
+      b.add(new THREE.CylinderGeometry(0.175, 0.195, 0.06, 22), '#a8a49b', [0, 0.04, 0]);       // stone plinth
+      const rocks = [[0.2, 0.0, 0.06, 0.085], [0.13, -0.17, 0.08, 0.075], [-0.12, -0.18, 0.02, 0.08], [-0.21, 0.02, 0.04, 0.09],
+        [-0.12, 0.17, 0.0, 0.075], [0.12, 0.18, 0.03, 0.07], [0.24, -0.1, -0.01, 0.055], [-0.03, 0.23, -0.01, 0.06]];
+      const greys = ['#8d8a84', '#7b776f', '#9a968d', '#86827a'];
+      rocks.forEach(([x, z, y, r], i) => b.add(rockGeo(r, i + 1), greys[i % 4], [x, y, z], [0, i * 1.3, 0], [1.25, 0.7, 1.1]));
+      const rr = y => 0.155 - (y - 0.07) * (0.05 / 0.56);                                         // tower radius
       for (let k = 0; k < 4; k++) {
-        const y0 = 0.06 + k * 0.15, y1 = y0 + 0.15;
-        b.add(new THREE.CylinderGeometry(r(y1), r(y0), 0.15, 18), k % 2 ? T : H, [0, (y0 + y1) / 2, 0]);
+        const y0 = 0.07 + k * 0.14, y1 = y0 + 0.14;
+        b.add(new THREE.LatheGeometry(V2([[rr(y0), y0], [rr(y1), y1]]), 28), k % 2 ? T : H);
       }
-      b.add(new THREE.BoxGeometry(0.07, 0.11, 0.02), L, [0, 0.13, -0.163]);
-      b.add(new THREE.CylinderGeometry(0.16, 0.14, 0.035, 18), L, [0, 0.675, 0]);
-      b.add(new THREE.TorusGeometry(0.15, 0.008, 4, 18), L, [0, 0.725, 0], [Math.PI / 2, 0, 0]);
-      b.add(new THREE.ConeGeometry(0.115, 0.1, 14), T, [0, 0.855, 0]);
-      b.add(new THREE.SphereGeometry(0.02, 6, 4), T, [0, 0.91, 0]);
+      // door with steps, and three windows up the side facing the owner (+z)
+      b.add(new THREE.BoxGeometry(0.056, 0.09, 0.012), '#f4f4f0', [0, 0.115, rr(0.115) + 0.002]);
+      b.add(new THREE.BoxGeometry(0.044, 0.08, 0.012), '#7a3b22', [0, 0.112, rr(0.112) + 0.006]);
+      b.add(new THREE.BoxGeometry(0.075, 0.012, 0.035), '#a8a49b', [0, 0.072, rr(0.07) + 0.018]);
+      for (const [y, a] of [[0.27, 0.35], [0.41, -0.45], [0.53, 0.3]]) {
+        const d = rr(y) + 0.003;
+        b.add(new THREE.BoxGeometry(0.036, 0.05, 0.006), '#f4f4f0', [Math.sin(a) * d, y, Math.cos(a) * d], [0, a, 0]);
+        b.add(new THREE.BoxGeometry(0.026, 0.04, 0.006), TINT, [Math.sin(a) * (d + 0.002), y, Math.cos(a) * (d + 0.002)], [0, a, 0]);
+      }
+      // gallery deck with railing, lantern room with glazing bars, domed roof, vent ball and rod
+      b.add(new THREE.CylinderGeometry(0.152, 0.118, 0.028, 28), L, [0, 0.642, 0]);
+      for (const y of [0.668, 0.692]) b.add(new THREE.TorusGeometry(0.145, 0.004, 4, 28), L, [0, y, 0], [Math.PI / 2, 0, 0]);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; b.limb([Math.sin(a) * 0.145, 0.655, Math.cos(a) * 0.145], [Math.sin(a) * 0.145, 0.692, Math.cos(a) * 0.145], 0.0035, L, 4); }
+      b.add(new THREE.CylinderGeometry(0.1, 0.104, 0.042, 24), H, [0, 0.676, 0]);
+      for (const y of [0.698, 0.804]) b.add(new THREE.TorusGeometry(0.088, 0.006, 4, 24), L, [0, y, 0], [Math.PI / 2, 0, 0]);
+      for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; b.limb([Math.sin(a) * 0.088, 0.698, Math.cos(a) * 0.088], [Math.sin(a) * 0.088, 0.804, Math.cos(a) * 0.088], 0.0045, L, 4); }
+      b.add(new THREE.LatheGeometry(V2([[0.108, 0.803], [0.106, 0.818], [0.092, 0.842], [0.07, 0.862], [0.042, 0.876], [0.015, 0.882], [0, 0.883]]), 24), T);
+      b.add(new THREE.CylinderGeometry(0.108, 0.108, 0.003, 24), T, [0, 0.8035, 0]);
+      b.add(new THREE.SphereGeometry(0.017, 10, 8), L, [0, 0.894, 0]);
+      b.limb([0, 0.9, 0], [0, 0.935, 0], 0.003, L, 4);
+      b.add(new THREE.BoxGeometry(0.004, 0.004, 0.045), L, [0, 0.925, 0.006]);
       break;
     }
     case 'b': { // sailboat: a little cruising sloop on a broad reach, heeling slightly
@@ -576,18 +619,35 @@ function lakePiece(color, type) {
       g.rotateZ(0.1); // leaning into a turn
       return g;
     }
-    default: { // swimmer in an inner tube
-      b.add(new THREE.TorusGeometry(0.17, 0.065, 8, 22), H, [0, 0.03, 0], [Math.PI / 2, 0, 0]);
-      for (let k = 0; k < 4; k++) {
-        b.add(new THREE.TorusGeometry(0.17, 0.068, 8, 3, 0.42), T, [0, 0.03, 0], [Math.PI / 2, 0, k * Math.PI / 2 + 0.6]);
-      }
-      b.add(new THREE.CylinderGeometry(0.065, 0.08, 0.15, 12), T, [0, 0.1, 0]);
-      b.add(new THREE.SphereGeometry(0.072, 12, 10), SKIN, [0, 0.245, 0]);
-      b.add(new THREE.SphereGeometry(0.076, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), T, [0, 0.255, 0.004], [0.25, 0, 0]);
+    default: { // swimmer lounging in an inner tube with a drink: leaning back, legs over the front
+      b.add(bandedTorus(0.16, 0.062, H, T, [0, 1, 2, 3].map(k => [k * Math.PI / 2 + 0.38, k * Math.PI / 2 + 0.8]), 24, 8), null, [0, 0.03, 0]);
+      const TOP = T, SUIT = L, HAT = '#e6d3a3';
+      b.add(new THREE.SphereGeometry(0.05, 8, 5), SUIT, [0, 0.015, 0.03], [0, 0, 0], [1.1, 0.7, 1.05]);  // seat in the hole
+      b.capsule([0, 0.035, 0.045], [0, 0.165, 0.105], 0.047, TOP, [1.22, 1, 0.82]);                  // torso, leaning back
+      b.limb([0, 0.17, 0.108], [0, 0.205, 0.12], 0.017, SKIN, 6);                                    // neck
+      const hd = [0, 0.232, 0.125];
+      b.add(new THREE.SphereGeometry(0.046, 10, 8), SKIN, hd);
+      b.add(new THREE.BoxGeometry(0.062, 0.012, 0.01), '#1a2a3a', [0, hd[1] + 0.006, hd[2] - 0.042], [-0.25, 0, 0]); // sunglasses
+      // straw sun hat with a ribbon in the fleet colour, tipped back
+      b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.006, 14), HAT, [0, hd[1] + 0.032, hd[2] + 0.008], [0.3, 0, 0]);
+      b.add(new THREE.CylinderGeometry(0.04, 0.047, 0.036, 12), HAT, [0, hd[1] + 0.05, hd[2] + 0.014], [0.3, 0, 0]);
+      b.add(new THREE.CylinderGeometry(0.0475, 0.048, 0.01, 12, 1, true), T, [0, hd[1] + 0.039, hd[2] + 0.011], [0.3, 0, 0]);
       for (const sd of [-1, 1]) {
-        b.add(new THREE.SphereGeometry(0.011, 6, 4), '#1b1b1b', [sd * 0.026, 0.25, -0.066]);
-        b.limb([sd * 0.06, 0.16, -0.01], [sd * 0.16, 0.085, -0.07], 0.019, SKIN);
+        // arms resting on the tube; the right hand holds a cup with a straw
+        const sh = [sd * 0.062, 0.152, 0.098], el = [sd * 0.15, 0.104, 0.07], hand = [sd * 0.175, 0.11, -0.02];
+        b.limb(sh, el, 0.017, SKIN, 6).limb(el, hand, 0.015, SKIN, 6);
+        b.add(new THREE.SphereGeometry(0.017, 6, 4), SKIN, hand);
+        // legs: shorts, knees over the front of the tube, feet dangling in the water
+        const hp = [sd * 0.038, 0.02, 0.0], kn = [sd * 0.058, 0.115, -0.145], an = [sd * 0.064, 0.0, -0.205];
+        b.limb(hp, kn, 0.026, SUIT, 7).limb(kn, an, 0.021, SKIN, 6);
+        b.add(new THREE.SphereGeometry(0.021, 6, 4), SKIN, kn);
       }
+      const cup = [0.178, 0.135, -0.03];
+      b.add(new THREE.CylinderGeometry(0.022, 0.016, 0.06, 12), '#d63b2f', cup);
+      b.add(new THREE.CylinderGeometry(0.0225, 0.0225, 0.01, 12), '#ffffff', [cup[0], cup[1] + 0.026, cup[2]]);
+      b.limb([cup[0], cup[1] + 0.02, cup[2]], [cup[0] - 0.008, cup[1] + 0.065, cup[2] + 0.004], 0.003, T, 4);       // straw
+      b.add(new THREE.ConeGeometry(0.028, 0.014, 10), '#3ec1c9', [cup[0] + 0.012, cup[1] + 0.062, cup[2] - 0.004]); // paper umbrella
+      b.limb([cup[0] + 0.004, cup[1] + 0.02, cup[2]], [cup[0] + 0.012, cup[1] + 0.058, cup[2] - 0.004], 0.0018, '#ffffff', 4);
     }
   }
   return b.build();
