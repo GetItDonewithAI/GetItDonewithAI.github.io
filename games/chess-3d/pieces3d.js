@@ -4,6 +4,7 @@
 // Local axes: +y up, the piece faces -z (towards the opponent for White).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -665,14 +666,44 @@ export function pieceGeometry(theme, color, type) {
   return geoCache.get(key);
 }
 
+// ------------------------------------------------------------------ boat models
+// The Lake Day queen is a speedboat model from Models/. Each file is loaded once, and every
+// queen on the board (promoted ones too) is a clone sharing its geometry and materials.
+// Until a model arrives, or if it fails to load, that side keeps the queen built in code.
+// A model fits a 1 x 1 square, sits on y = 0, is centred and points its bow at +z; pieces
+// here face -z, so it is turned half a circle. Its crown is a child node named "Crown", so
+// it is cloned, shadowed and picked along with the boat.
+const SQUARE = 1; // board square size (see sqToXZ in scene3d.js)
+const QUEEN_FILES = { w: 'speedboat-white.glb', b: 'speedboat-navy.glb' };
+const queenModels = { w: null, b: null };
+
+export function loadQueenModels() {
+  const loader = new GLTFLoader();
+  return Promise.all(Object.entries(QUEEN_FILES).map(([color, file]) =>
+    loader.loadAsync(new URL('./Models/' + file, import.meta.url).href).then(gltf => {
+      const model = gltf.scene;
+      if (!model.getObjectByName('Crown')) console.warn(`Chess 3D: ${file} has no "Crown" object.`);
+      model.rotation.y = Math.PI;
+      model.scale.setScalar(SQUARE);
+      model.traverse(o => { if (o.isMesh) o.castShadow = !o.material.transparent; }); // glass casts none
+      queenModels[color] = model;
+    }, err => console.warn(`Chess 3D: could not load ${file}, using the built-in queen.`, err))));
+}
+
 let lampMat = null, haloMat = null, lampGeo = null;
 export function setHaloTexture(tex) {
   haloMat = new THREE.SpriteMaterial({ map: tex, color: 0xffe27a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
 }
 
-// A Group holding the piece mesh (plus the glowing lamp for a lighthouse).
+// A Group holding the piece mesh (plus the glowing lamp for a lighthouse), or a clone of
+// the boat model for a Lake Day queen.
 export function buildPieceObject(theme, color, type, material) {
   const group = new THREE.Group();
+  const model = theme === 'lake' && type === 'q' ? queenModels[color] : null;
+  if (model) {
+    group.add(model.clone());
+    return group;
+  }
   const mesh = new THREE.Mesh(pieceGeometry(theme, color, type), material);
   mesh.castShadow = true;
   group.add(mesh);

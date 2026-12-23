@@ -33,10 +33,11 @@ The 2D game in `../chess/` still works when opened straight from the folder.
 | `index.html` | Page, CSS, on-screen buttons and dialogs, import map |
 | `main.js` | Game flow, touch and keyboard input, computer player, saving |
 | `scene3d.js` | Renderer, both theme scenes, animations, camera views, tap picking |
-| `pieces3d.js` | Every piece, built from Three.js geometry in code |
+| `pieces3d.js` | Every piece, built from Three.js geometry in code, plus loading the Lake Day queen model (falls back to the built-in speedboat if a file fails to load) |
+| `Models/` | Lake Day queen models: `speedboat-white.glb` and `speedboat-navy.glb`. The folder name has a capital M, and GitHub Pages and Synology are case-sensitive |
 | `textures.js` | Wood, water, sand, sky and label textures, painted on canvases in code |
 | `sound.js` | Web Audio sounds, the same as the 2D game |
-| `lib/` | Three.js r188 (module build), OrbitControls and BufferGeometryUtils. Stored locally, no CDN |
+| `lib/` | Three.js r188 (module build), OrbitControls, GLTFLoader, BufferGeometryUtils and SkeletonUtils (GLTFLoader needs it). Stored locally, no CDN |
 
 The chess rules and the computer player live in `../chess/engine.js`, which the 2D game
 uses too. The computer thinks in a Web Worker, created from that file's own source code

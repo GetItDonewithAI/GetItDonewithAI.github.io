@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as TX from './textures.js';
-import { Builder, buildPieceObject, setHaloTexture } from './pieces3d.js';
+import { Builder, buildPieceObject, setHaloTexture, loadQueenModels } from './pieces3d.js';
 
 const FILES = 'abcdefgh';
 export function sqToXZ(name) {
@@ -90,6 +90,8 @@ export class Board3D {
     this.boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.pieceMats = {};
     this.previews = new Map();
+    this.onModelsReady = null;
+    loadQueenModels().then(() => this._modelsLoaded());
 
     this._makeHighlights();
     this._fitDist = this._fit();
@@ -338,6 +340,22 @@ export class Board3D {
     this.piecesRoot.add(group);
     this._applyPiece(o, performance.now() / 1000);
     return o;
+  }
+
+  // The boat models load in the background: rebuild any Lake Day queen already on the board
+  // and forget the queen preview images drawn before they arrived.
+  _modelsLoaded() {
+    this.previews.delete('lakewq'); this.previews.delete('lakebq');
+    for (const o of [...this.pieces.values(), ...this._leaving]) {
+      if (o.theme !== 'lake' || o.type !== 'q' || o.group.parent !== this.piecesRoot) continue;
+      this.piecesRoot.remove(o.group);
+      o.group = buildPieceObject(o.theme, o.color, o.type, this._pieceMaterial(o.theme));
+      o.group.userData.piece = o;
+      this.piecesRoot.add(o.group);
+      this._applyPiece(o, performance.now() / 1000);
+    }
+    this.requestRender();
+    if (this.onModelsReady) this.onModelsReady();
   }
 
   _removePiece(o) {

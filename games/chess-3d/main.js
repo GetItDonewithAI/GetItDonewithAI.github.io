@@ -56,6 +56,13 @@ try {
   throw e;
 }
 board.onFps = fps => { $('fps').textContent = fps + ' fps'; };
+// The speedboat queen models arrive after start-up: redraw the piece pictures that show them.
+board.onModelsReady = () => {
+  if (!S.game) return;
+  renderUI();
+  if (!isHidden('setup')) renderSetup();
+  if (promoState) drawPromo();
+};
 board.setReduced(settings.reduced);
 
 const other = c => (c === 'w' ? 'b' : 'w');
